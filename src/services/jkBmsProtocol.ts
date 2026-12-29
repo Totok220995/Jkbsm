@@ -226,7 +226,8 @@ export function parseCellInfoFrame(
   const balanceAction = frame[172];
   const socPercent = Math.min(100, Math.max(0, frame[173]));
   const remainingAh = readUint32LE(frame, 174) / 1000;
-  const nominalAh = readUint32LE(frame, 178) / 1000 || 100;
+  const rawNominalAh = readUint32LE(frame, 178) / 1000;
+  const nominalAh = rawNominalAh > 0 ? rawNominalAh : Math.max(1, remainingAh);
   const cycleCount = readUint32LE(frame, 182);
   const cycleCapacityAh = readUint32LE(frame, 186) / 1000;
   const uptimeSeconds = readUint32LE(frame, 194);
@@ -247,7 +248,8 @@ export function parseCellInfoFrame(
     cells[minIdx].isBalancingTarget = true;
   }
 
-  const actualFullAh = socPercent > 5 ? Math.min(nominalAh * 1.05, remainingAh / (socPercent / 100)) : nominalAh;
+  const actualFullAh =
+    socPercent > 5 ? remainingAh / (socPercent / 100) : nominalAh;
   const computedPackVoltage = packVoltage > 1 ? packVoltage : cells.reduce((s, c) => s + c.voltage, 0);
 
   return {

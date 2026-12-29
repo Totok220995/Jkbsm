@@ -36,6 +36,19 @@ const CalibratedArcGauge: React.FC<CalibratedArcGaugeProps> = ({
     <div className="flex flex-col items-center rounded-xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-slate-800/90 dark:bg-[#090D16]">
       <div className="relative h-28 w-28">
         <svg viewBox="0 0 120 120" className="h-full w-full">
+          {/* Rotating outer HUD calibration ring */}
+          <circle
+            cx="60"
+            cy="60"
+            r="58"
+            fill="none"
+            stroke={accentColor}
+            strokeOpacity="0.24"
+            strokeWidth="1"
+            strokeDasharray="3 9"
+            className="animate-hud-rotate"
+          />
+
           {/* Outer tick marks */}
           {Array.from({ length: 19 }).map((_, idx) => {
             const angleDeg = startAngle + (idx / 18) * sweepAngle;
@@ -80,8 +93,29 @@ const CalibratedArcGauge: React.FC<CalibratedArcGaugeProps> = ({
             strokeDasharray={`${arcLength} ${circumference}`}
             strokeDashoffset={dashOffset}
             transform="rotate(135 60 60)"
-            className="transition-all duration-300"
+            className="transition-all duration-500 ease-out"
           />
+
+          {/* Phosphor tip marker */}
+          {(() => {
+            const tipDeg = startAngle + (clamped / 100) * sweepAngle;
+            const tipRad = (tipDeg * Math.PI) / 180;
+            const tx = 60 + Math.cos(tipRad) * r;
+            const ty = 60 + Math.sin(tipRad) * r;
+            return (
+              <g className="transition-all duration-500 ease-out">
+                <circle
+                  cx={tx}
+                  cy={ty}
+                  r="6"
+                  fill={accentColor}
+                  fillOpacity="0.28"
+                  className="animate-radar-ripple"
+                />
+                <circle cx={tx} cy={ty} r="3.2" fill="#FFFFFF" stroke={accentColor} strokeWidth="1.5" />
+              </g>
+            );
+          })()}
         </svg>
 
         <div className="absolute inset-0 flex flex-col items-center justify-center pt-1">
@@ -109,6 +143,7 @@ export const PackHeroCockpit: React.FC<PackHeroCockpitProps> = ({
   onInspectHealth,
 }) => {
   const [heroImgError, setHeroImgError] = useState(false);
+  const [showcasePhoto, setShowcasePhoto] = useState<'gesits' | 'bms'>('gesits');
 
   const isCharging = telemetry.current > 0.2;
   const isDischarging = telemetry.current < -0.2;
@@ -128,15 +163,24 @@ export const PackHeroCockpit: React.FC<PackHeroCockpitProps> = ({
 
   return (
     <section className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-stretch">
-      {/* Left: Hardware Showcase & Live Energy Flow */}
-      <div className="relative flex min-h-[290px] flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 bg-[#07090E] dark:border-slate-800 lg:col-span-5">
+      {/* Left: Gesits & BMS Hardware Showcase + Live Energy Flow */}
+      <div className="relative flex min-h-[300px] flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 bg-[#07090E] dark:border-slate-800 lg:col-span-5">
         {!heroImgError ? (
           <img
-            src="/src/assets/images/bms_pack_hero_1798502261519.jpg"
-            alt="Modul Baterai LiFePO4 dan JK BMS Active Balancer"
+            key={showcasePhoto}
+            src={
+              showcasePhoto === 'gesits'
+                ? '/src/assets/images/gesits_scooter_hero_1798509499746.jpg'
+                : '/src/assets/images/bms_pack_hero_1798502261519.jpg'
+            }
+            alt={
+              showcasePhoto === 'gesits'
+                ? 'Motor Listrik Gesits dengan JK BMS'
+                : 'Modul Baterai LiFePO4 dan JK BMS Active Balancer'
+            }
             referrerPolicy="no-referrer"
             onError={() => setHeroImgError(true)}
-            className="absolute inset-0 h-full w-full object-cover opacity-80"
+            className="animate-tab-enter absolute inset-0 h-full w-full object-cover object-center opacity-85"
           />
         ) : (
           <div
@@ -148,32 +192,72 @@ export const PackHeroCockpit: React.FC<PackHeroCockpitProps> = ({
         {/* Measured contrast scrim for crisp WCAG AA legibility */}
         <div
           aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-t from-[#07090E] via-[#07090E]/75 to-[#07090E]/35"
+          className="absolute inset-0 bg-gradient-to-t from-[#07090E] via-[#07090E]/55 to-[#07090E]/30"
+        />
+
+        {/* Animated electric scanner beam */}
+        <div
+          aria-hidden="true"
+          className="animate-scanner-sweep pointer-events-none absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-cyan-400/12 to-transparent"
         />
 
         {/* Top Identity Header */}
-        <div className="relative z-10 flex items-center justify-between gap-3 p-5">
+        <div className="relative z-10 flex items-center justify-between gap-2 p-4 sm:p-5">
           <div className="flex items-center gap-3">
-            <BrandLogo size="md" />
+            <BrandLogo size="md" animated />
             <div>
-              <div className="text-sm font-semibold text-white">{telemetry.deviceName}</div>
+              <div className="text-sm font-semibold text-white">
+                {showcasePhoto === 'gesits' ? 'Gesits EV × JK BMS' : telemetry.deviceName}
+              </div>
               <div className="font-mono text-xs text-cyan-300/90">
                 {telemetry.cellCount}S {telemetry.chemistry} · {telemetry.nominalAh.toFixed(0)} Ah
               </div>
             </div>
           </div>
 
-          <span
-            className={`text-xs font-medium ${
-              isCharging
-                ? 'text-emerald-400'
-                : isDischarging
-                ? 'text-amber-400'
-                : 'text-slate-300'
-            }`}
-          >
-            {isCharging ? '● Mengisi Daya' : isDischarging ? '▲ Menyuplai Beban' : '● Standby'}
-          </span>
+          <div className="flex flex-col items-end gap-1.5">
+            <div className="inline-flex rounded-lg border border-white/15 bg-black/55 p-0.5 text-[10px] font-medium">
+              <button
+                type="button"
+                onClick={() => {
+                  setHeroImgError(false);
+                  setShowcasePhoto('gesits');
+                }}
+                className={`rounded-md px-2 py-1 transition-colors ${
+                  showcasePhoto === 'gesits'
+                    ? 'bg-cyan-500 text-slate-950 font-semibold'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                Gesits
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setHeroImgError(false);
+                  setShowcasePhoto('bms');
+                }}
+                className={`rounded-md px-2 py-1 transition-colors ${
+                  showcasePhoto === 'bms'
+                    ? 'bg-cyan-500 text-slate-950 font-semibold'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                BMS
+              </button>
+            </div>
+            <span
+              className={`text-[11px] font-medium ${
+                isCharging
+                  ? 'text-emerald-400'
+                  : isDischarging
+                  ? 'text-amber-400'
+                  : 'text-slate-300'
+              }`}
+            >
+              {isCharging ? '● Mengisi Daya' : isDischarging ? '▲ Menyuplai Beban' : '● Standby'}
+            </span>
+          </div>
         </div>
 
         {/* Bottom Live Power & Energy Flow Strip */}
@@ -212,50 +296,133 @@ export const PackHeroCockpit: React.FC<PackHeroCockpitProps> = ({
             </div>
           </div>
 
-          {/* 3-Node Schematic Flow */}
-          <div className="grid grid-cols-3 items-center gap-2 rounded-xl border border-white/10 bg-black/55 px-3 py-2.5 backdrop-blur-sm">
-            <div className="flex items-center gap-2">
-              <BatteryCharging
-                className={`h-4 w-4 shrink-0 ${
-                  isCharging ? 'text-emerald-400' : 'text-slate-400'
+          {/* Live animated power thrust bar */}
+          <div className="space-y-1">
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+              <div
+                className={`relative h-full overflow-hidden rounded-full transition-all duration-300 ${
+                  isCharging
+                    ? 'bg-emerald-400'
+                    : isDischarging
+                    ? 'bg-amber-400'
+                    : 'bg-cyan-400/70'
                 }`}
-              />
-              <div className="min-w-0">
-                <div className="truncate text-[10px] text-slate-400">Charge MOS</div>
-                <div className="font-mono text-xs font-medium text-white">
-                  {telemetry.mosfets.charge ? 'ON' : 'OFF'}
-                </div>
+                style={{
+                  width: `${Math.max(8, Math.min(100, Math.round((Math.abs(telemetry.powerWatts) / 4500) * 100)))}%`,
+                }}
+              >
+                {(isCharging || isDischarging) && (
+                  <div className="animate-shimmer-glide absolute inset-0 bg-gradient-to-r from-transparent via-white/60 to-transparent" />
+                )}
               </div>
             </div>
+          </div>
 
-            <div className="flex items-center justify-center gap-1.5 border-x border-white/10 px-2">
-              <Cpu
-                className={`h-4 w-4 shrink-0 ${
-                  telemetry.mosfets.balancer ? 'text-cyan-400' : 'text-slate-400'
-                }`}
-              />
-              <div className="min-w-0 text-center">
-                <div className="truncate text-[10px] text-slate-400">Balancer</div>
-                <div className="font-mono text-xs font-medium text-cyan-300">
-                  {telemetry.mosfets.balancer
-                    ? `${telemetry.balanceCurrentA.toFixed(2)}A`
-                    : 'OFF'}
+          {/* Animated 3-Node Energy Flow Schematic */}
+          <div className="space-y-2 rounded-xl border border-white/10 bg-black/60 px-3 py-2.5 backdrop-blur-sm">
+            {/* Live Directional SVG Current Bus */}
+            <svg viewBox="0 0 300 12" className="h-3 w-full overflow-visible" aria-hidden="true">
+              <line x1="16" y1="6" x2="284" y2="6" stroke="rgba(255,255,255,0.12)" strokeWidth="2" strokeLinecap="round" />
+              {isCharging && telemetry.mosfets.charge && (
+                <>
+                  <line
+                    x1="16"
+                    y1="6"
+                    x2="150"
+                    y2="6"
+                    stroke="#34D399"
+                    strokeWidth="2.5"
+                    strokeDasharray="6 6"
+                    strokeLinecap="round"
+                    className="animate-energy-forward"
+                  />
+                  <circle cx="18" cy="6" r="2.8" fill="#6EE7B7" className="animate-orb-glide" />
+                  <circle
+                    cx="18"
+                    cy="6"
+                    r="2.4"
+                    fill="#34D399"
+                    className="animate-orb-glide"
+                    style={{ animationDelay: '0.65s' }}
+                  />
+                </>
+              )}
+              {isDischarging && telemetry.mosfets.discharge && (
+                <>
+                  <line
+                    x1="150"
+                    y1="6"
+                    x2="284"
+                    y2="6"
+                    stroke="#FBBF24"
+                    strokeWidth="2.5"
+                    strokeDasharray="6 6"
+                    strokeLinecap="round"
+                    className="animate-energy-forward"
+                  />
+                  <circle cx="152" cy="6" r="2.8" fill="#FDE68A" className="animate-orb-glide" />
+                  <circle
+                    cx="152"
+                    cy="6"
+                    r="2.4"
+                    fill="#FBBF24"
+                    className="animate-orb-glide"
+                    style={{ animationDelay: '0.65s' }}
+                  />
+                </>
+              )}
+              {telemetry.mosfets.balancer && telemetry.balanceCurrentA > 0 && (
+                <circle cx="150" cy="6" r="4" fill="#22D3EE" fillOpacity="0.45" className="animate-radar-ripple" />
+              )}
+              <circle cx="16" cy="6" r="3" fill={isCharging ? '#34D399' : '#64748B'} />
+              <circle cx="150" cy="6" r="3" fill={telemetry.mosfets.balancer ? '#22D3EE' : '#64748B'} />
+              <circle cx="284" cy="6" r="3" fill={isDischarging ? '#FBBF24' : '#64748B'} />
+            </svg>
+
+            <div className="grid grid-cols-3 items-center gap-2">
+              <div className="flex items-center gap-2">
+                <BatteryCharging
+                  className={`h-4 w-4 shrink-0 transition-transform duration-300 ${
+                    isCharging ? 'scale-110 text-emerald-400' : 'text-slate-400'
+                  }`}
+                />
+                <div className="min-w-0">
+                  <div className="truncate text-[10px] text-slate-400">Charge MOS</div>
+                  <div className="font-mono text-xs font-medium text-white">
+                    {telemetry.mosfets.charge ? 'ON' : 'OFF'}
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <div className="flex items-center justify-end gap-2 text-right">
-              <div className="min-w-0">
-                <div className="truncate text-[10px] text-slate-400">Discharge</div>
-                <div className="font-mono text-xs font-medium text-white">
-                  {telemetry.mosfets.discharge ? 'ON' : 'OFF'}
+              <div className="flex items-center justify-center gap-1.5 border-x border-white/10 px-2">
+                <Cpu
+                  className={`h-4 w-4 shrink-0 ${
+                    telemetry.mosfets.balancer ? 'animate-spin-slow text-cyan-400' : 'text-slate-400'
+                  }`}
+                />
+                <div className="min-w-0 text-center">
+                  <div className="truncate text-[10px] text-slate-400">Balancer</div>
+                  <div className="font-mono text-xs font-medium text-cyan-300">
+                    {telemetry.mosfets.balancer
+                      ? `${telemetry.balanceCurrentA.toFixed(2)}A`
+                      : 'OFF'}
+                  </div>
                 </div>
               </div>
-              <Zap
-                className={`h-4 w-4 shrink-0 ${
-                  isDischarging ? 'text-amber-400' : 'text-slate-400'
-                }`}
-              />
+
+              <div className="flex items-center justify-end gap-2 text-right">
+                <div className="min-w-0">
+                  <div className="truncate text-[10px] text-slate-400">Discharge</div>
+                  <div className="font-mono text-xs font-medium text-white">
+                    {telemetry.mosfets.discharge ? 'ON' : 'OFF'}
+                  </div>
+                </div>
+                <Zap
+                  className={`h-4 w-4 shrink-0 transition-transform duration-300 ${
+                    isDischarging ? 'scale-110 text-amber-400' : 'text-slate-400'
+                  }`}
+                />
+              </div>
             </div>
           </div>
         </div>
@@ -344,9 +511,9 @@ export const PackHeroCockpit: React.FC<PackHeroCockpitProps> = ({
                   title={`Sel #${cell.index}: ${cell.voltage.toFixed(3)} V`}
                   className="flex flex-col items-center gap-1"
                 >
-                  <div className="flex h-12 w-full items-end justify-center rounded-sm bg-slate-200/70 p-0.5 dark:bg-slate-800/80">
+                  <div className="flex h-12 w-full items-end justify-center overflow-hidden rounded-sm bg-slate-200/70 p-0.5 dark:bg-slate-800/80">
                     <div
-                      className={`w-full rounded-sm transition-all duration-200 ${
+                      className={`relative w-full overflow-hidden rounded-sm transition-all duration-200 ${
                         isMin && analysis.deltaMv > 30
                           ? 'bg-rose-500'
                           : isMax
@@ -356,7 +523,11 @@ export const PackHeroCockpit: React.FC<PackHeroCockpitProps> = ({
                           : 'bg-emerald-500/85'
                       }`}
                       style={{ height: `${heightPct}%` }}
-                    />
+                    >
+                      {(cell.isBalancingSource || cell.isBalancingTarget) && (
+                        <div className="animate-shimmer-glide absolute inset-0 bg-gradient-to-r from-transparent via-white/45 to-transparent" />
+                      )}
+                    </div>
                   </div>
                   <span className="font-mono text-[9px] text-slate-500 dark:text-slate-400">
                     {cell.index}

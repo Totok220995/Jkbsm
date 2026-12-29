@@ -174,6 +174,7 @@ export const TelemetryTrendChart: React.FC<TelemetryTrendChartProps> = ({ histor
             stroke="#F59E0B"
             strokeWidth="1.75"
             strokeDasharray="4 4"
+            className="animate-energy-forward"
           />
           <path d={chartData.pathV} fill="none" stroke="#06B6D4" strokeWidth="2.25" />
 
@@ -188,6 +189,14 @@ export const TelemetryTrendChart: React.FC<TelemetryTrendChartProps> = ({ histor
                 className="stroke-slate-400/50 dark:stroke-slate-500/50"
                 strokeDasharray="2 2"
                 strokeWidth="1"
+              />
+              <circle
+                cx={activePoint.x}
+                cy={activePoint.y}
+                r="5"
+                fill="#06B6D4"
+                fillOpacity="0.45"
+                className="animate-radar-ripple"
               />
               <circle
                 cx={activePoint.x}
@@ -308,13 +317,30 @@ export const HealthRadarChart: React.FC<HealthRadarChartProps> = ({
           );
         })}
 
+        <circle
+          cx={cx}
+          cy={cy}
+          r={radius * 0.45}
+          fill="none"
+          stroke="#06B6D4"
+          strokeOpacity="0.28"
+          strokeWidth="1.2"
+          className="animate-radar-ripple"
+        />
+
         <polygon
           points={polygonStr}
-          className="fill-cyan-500/20 stroke-cyan-500"
+          className="fill-cyan-500/20 stroke-cyan-500 transition-all duration-500"
           strokeWidth="2"
         />
         {dataPoints.map((pt, idx) => (
-          <circle key={idx} cx={pt.x} cy={pt.y} r="3.5" className="fill-cyan-500" />
+          <circle
+            key={idx}
+            cx={pt.x}
+            cy={pt.y}
+            r="3.5"
+            className="fill-cyan-500 transition-all duration-500"
+          />
         ))}
       </svg>
     </div>

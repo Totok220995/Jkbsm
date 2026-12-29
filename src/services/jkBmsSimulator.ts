@@ -29,6 +29,24 @@ export interface SimulationPresetConfig {
 
 export const SIMULATION_PRESETS: SimulationPresetConfig[] = [
   {
+    id: 'lfp-24s-25ah',
+    label: '24S LiFePO4 76.8V 25Ah',
+    subtitle: 'JK-B2A24S · Pack 24S 25Ah',
+    deviceName: 'JK-B2A24S20P',
+    model: 'JK-B2A24S20P',
+    firmwareVersion: 'HW v11.2 / SW v11.46',
+    chemistry: 'LiFePO4',
+    cellCount: 24,
+    baseCellVoltage: 3.332,
+    spreadMv: 14,
+    nominalAh: 25,
+    actualFullAh: 24.4,
+    socPercent: 82,
+    cycleCount: 95,
+    baseCurrentA: -8.4,
+    baseMosTempC: 35.1,
+  },
+  {
     id: 'lfp-24s-100ah',
     label: '24S LiFePO4 76.8V 100Ah',
     subtitle: 'JK-B2A24S20P · Pack 24S Sehat',

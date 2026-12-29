@@ -3,6 +3,7 @@ export type BatteryChemistry = 'LiFePO4' | 'Li-ion' | 'LTO';
 export type ConnectionMode = 'simulation' | 'ble-connecting' | 'ble-connected';
 
 export type SimulationPresetId =
+  | 'lfp-24s-25ah'
   | 'lfp-24s-100ah'
   | 'liion-24s-60ah'
   | 'lfp-16s-280ah'

@@ -75,7 +75,7 @@ function calcDeltaMv(t: JkBmsTelemetry): number {
 
 export function useJkBmsConnection() {
   const [mode, setMode] = useState<ConnectionMode>('simulation');
-  const [presetId, setPresetId] = useState<SimulationPresetId>('lfp-24s-100ah');
+  const [presetId, setPresetId] = useState<SimulationPresetId>('lfp-24s-25ah');
   const [simMosfets, setSimMosfets] = useState<MosfetState>({
     charge: true,
     discharge: true,
@@ -86,14 +86,14 @@ export function useJkBmsConnection() {
   const [bleError, setBleError] = useState<string | null>(null);
 
   const [telemetry, setTelemetry] = useState<JkBmsTelemetry>(() =>
-    generateSimulatedTelemetry('lfp-24s-100ah', 0, {
+    generateSimulatedTelemetry('lfp-24s-25ah', 0, {
       charge: true,
       discharge: true,
       balancer: true,
     })
   );
   const [history, setHistory] = useState<TelemetryPoint[]>(() => {
-    const initial = generateSimulatedTelemetry('lfp-24s-100ah', 0, {
+    const initial = generateSimulatedTelemetry('lfp-24s-25ah', 0, {
       charge: true,
       discharge: true,
       balancer: true,

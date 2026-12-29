@@ -7,6 +7,7 @@ import {
   Cpu,
   History,
   LayoutGrid,
+  MonitorSmartphone,
   Moon,
   Pause,
   Play,
@@ -17,11 +18,13 @@ import {
 } from 'lucide-react';
 import { BrandLogo } from './components/BrandLogo';
 import { CellMatrixView } from './components/CellMatrixView';
+import { GesitsBridgePanel } from './components/GesitsBridgePanel';
 import { HealthDiagnosticsView } from './components/HealthDiagnosticsView';
 import { HistorySnapshotsView } from './components/HistorySnapshotsView';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallModal';
 import { PackHeroCockpit } from './components/PackHeroCockpit';
 import { TelemetryTrendChart } from './components/TelemetryCharts';
+import { useGesitsDisplayBle } from './hooks/useGesitsDisplayBle';
 import { useJkBmsConnection } from './hooks/useJkBmsConnection';
 import { SIMULATION_PRESETS } from './services/jkBmsSimulator';
 import { BatteryChemistry, HealthSnapshot, SimulationPresetId } from './types/bms';
@@ -55,6 +58,8 @@ export default function App() {
   });
   const [snapshots, setSnapshots] = useState<HealthSnapshot[]>(loadSnapshots);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [customNominalAh, setCustomNominalAh] = useState<number | null>(null);
+  const [showGesitsBridge, setShowGesitsBridge] = useState(false);
 
   const {
     mode,
@@ -73,7 +78,19 @@ export default function App() {
     setBleChemistry,
   } = useJkBmsConnection();
 
-  const analysis = useMemo(() => analyzeBatteryHealth(telemetry), [telemetry]);
+  const effectiveTelemetry = useMemo(() => {
+    if (customNominalAh && customNominalAh > 0) {
+      return { ...telemetry, nominalAh: customNominalAh };
+    }
+    return telemetry;
+  }, [telemetry, customNominalAh]);
+
+  const analysis = useMemo(
+    () => analyzeBatteryHealth(effectiveTelemetry),
+    [effectiveTelemetry]
+  );
+
+  const gesits = useGesitsDisplayBle(effectiveTelemetry, analysis);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -111,15 +128,15 @@ export default function App() {
       deviceName: telemetry.deviceName,
       source: mode === 'ble-connected' ? 'BLE' : 'Simulasi',
       chemistry: telemetry.chemistry,
-      cellCount: telemetry.cellCount,
+      cellCount: effectiveTelemetry.cellCount,
       sohPercent: analysis.sohPercent,
-      socPercent: telemetry.socPercent,
-      packVoltage: telemetry.packVoltage,
+      socPercent: effectiveTelemetry.socPercent,
+      packVoltage: effectiveTelemetry.packVoltage,
       deltaMv: analysis.deltaMv,
-      cycleCount: telemetry.cycleCount,
-      actualFullAh: telemetry.actualFullAh,
-      nominalAh: telemetry.nominalAh,
-      mosTempC: telemetry.mosTempC,
+      cycleCount: effectiveTelemetry.cycleCount,
+      actualFullAh: effectiveTelemetry.actualFullAh,
+      nominalAh: effectiveTelemetry.nominalAh,
+      mosTempC: effectiveTelemetry.mosTempC,
       grade: analysis.grade,
       note,
     };
@@ -253,6 +270,33 @@ export default function App() {
               </select>
             )}
 
+            <label className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
+              <span className="whitespace-nowrap">Kapasitas:</span>
+              <input
+                type="number"
+                min={1}
+                max={2000}
+                step="1"
+                value={customNominalAh ?? ''}
+                placeholder={`Auto (${telemetry.nominalAh.toFixed(0)}Ah)`}
+                onChange={(e) => {
+                  const val = parseFloat(e.target.value);
+                  setCustomNominalAh(!Number.isNaN(val) && val > 0 ? val : null);
+                }}
+                aria-label="Referensi Kapasitas Ah (kosongkan untuk otomatis dari BMS)"
+                className="min-h-[40px] w-28 rounded-xl border border-slate-200 bg-slate-50 px-2.5 font-mono text-xs text-slate-800 placeholder:text-slate-400 focus:border-cyan-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              />
+              {customNominalAh !== null && (
+                <button
+                  type="button"
+                  onClick={() => setCustomNominalAh(null)}
+                  className="min-h-[36px] whitespace-nowrap shrink-0 rounded-lg border border-slate-200 px-2 text-[11px] font-medium text-cyan-600 hover:bg-slate-50 dark:border-slate-700 dark:text-cyan-400 dark:hover:bg-slate-800"
+                >
+                  Auto
+                </button>
+              )}
+            </label>
+
             {mode === 'simulation' && (
               <button
                 onClick={() => setIsPaused((p) => !p)}
@@ -262,6 +306,21 @@ export default function App() {
                 <span>{isPaused ? 'Lanjut' : 'Jeda'}</span>
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={() => setShowGesitsBridge(true)}
+              className={`inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap shrink-0 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors ${
+                gesits.status === 'connected'
+                  ? 'border-emerald-500/40 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-500/40 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950/60'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
+              }`}
+            >
+              <MonitorSmartphone className="h-3.5 w-3.5 text-cyan-500" />
+              <span>
+                {gesits.status === 'connected' ? '● Gesits Terhubung' : 'Display Gesits'}
+              </span>
+            </button>
 
             <button
               onClick={() => setIsDark((d) => !d)}
@@ -292,213 +351,229 @@ export default function App() {
         )}
 
         {/* Active Tab View */}
-        {activeTab === 'overview' && (
-          <div className="space-y-6">
-            {/* Hero Pack Cockpit with Hardware Visual, Gauges & Cell Spectrum */}
-            <PackHeroCockpit
-              telemetry={telemetry}
-              analysis={analysis}
-              onInspectCells={() => setActiveTab('cells')}
-              onInspectHealth={() => setActiveTab('health')}
-            />
+        <div key={activeTab} className="animate-tab-enter">
+          {activeTab === 'overview' && (
+            <div className="space-y-6">
+              {/* Hero Pack Cockpit with Hardware Visual, Gauges & Cell Spectrum */}
+              <PackHeroCockpit
+                telemetry={effectiveTelemetry}
+                analysis={analysis}
+                onInspectCells={() => setActiveTab('cells')}
+                onInspectHealth={() => setActiveTab('health')}
+              />
 
-            {/* 4 Calibrated Telemetry Metrics */}
-            <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0F141F]">
-                <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-                  <span>Tegangan Rata-rata Sel</span>
-                  <BatteryCharging className="h-4 w-4 text-cyan-500" />
-                </div>
-                <div className="mt-2.5 font-mono text-2xl font-bold text-slate-900 dark:text-slate-100">
-                  {analysis.avgCellVoltage.toFixed(3)}
-                  <span className="ml-1.5 text-xs font-normal text-slate-400">V</span>
-                </div>
-                <div className="mt-1.5 font-mono text-xs text-slate-500 dark:text-slate-400">
-                  Min {analysis.minCell.voltage.toFixed(3)}V · Maks {analysis.maxCell.voltage.toFixed(3)}V
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0F141F]">
-                <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-                  <span>Arus &amp; Daya</span>
-                  <Zap className="h-4 w-4 text-amber-500" />
-                </div>
+              {/* 4 Calibrated Telemetry Metrics */}
+              <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
                 <div
-                  className={`mt-2.5 font-mono text-2xl font-bold ${
-                    isCharging
-                      ? 'text-emerald-600 dark:text-emerald-400'
-                      : isDischarging
-                      ? 'text-amber-600 dark:text-amber-400'
-                      : 'text-slate-900 dark:text-slate-100'
-                  }`}
+                  style={{ animationDelay: '0ms' }}
+                  className="animate-card-enter rounded-2xl border border-slate-200 bg-white p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-cyan-500/40 dark:border-slate-800 dark:bg-[#0F141F] dark:hover:border-cyan-500/40"
                 >
-                  {telemetry.current >= 0 ? '+' : ''}
-                  {telemetry.current.toFixed(1)}
-                  <span className="ml-1.5 text-xs font-normal text-slate-400">A</span>
+                  <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                    <span>Tegangan Rata-rata Sel</span>
+                    <BatteryCharging className="h-4 w-4 text-cyan-500" />
+                  </div>
+                  <div className="mt-2.5 font-mono text-2xl font-bold text-slate-900 dark:text-slate-100">
+                    {analysis.avgCellVoltage.toFixed(3)}
+                    <span className="ml-1.5 text-xs font-normal text-slate-400">V</span>
+                  </div>
+                  <div className="mt-1.5 font-mono text-xs text-slate-500 dark:text-slate-400">
+                    Min {analysis.minCell.voltage.toFixed(3)}V · Maks {analysis.maxCell.voltage.toFixed(3)}V
+                  </div>
                 </div>
-                <div className="mt-1.5 font-mono text-xs text-slate-500 dark:text-slate-400">
-                  Daya: {telemetry.powerWatts >= 0 ? '+' : ''}
-                  {telemetry.powerWatts} W
-                </div>
-              </div>
 
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0F141F]">
-                <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-                  <span>Selisih Sel (ΔV)</span>
-                  <Cpu className="h-4 w-4 text-cyan-500" />
-                </div>
                 <div
-                  className={`mt-2.5 font-mono text-2xl font-bold ${
-                    analysis.deltaMv <= 15
-                      ? 'text-emerald-600 dark:text-emerald-400'
-                      : analysis.deltaMv <= 40
-                      ? 'text-amber-600 dark:text-amber-400'
-                      : 'text-rose-600 dark:text-rose-400'
-                  }`}
+                  style={{ animationDelay: '55ms' }}
+                  className="animate-card-enter rounded-2xl border border-slate-200 bg-white p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-cyan-500/40 dark:border-slate-800 dark:bg-[#0F141F] dark:hover:border-cyan-500/40"
                 >
-                  {analysis.deltaMv}
-                  <span className="ml-1.5 text-xs font-normal text-slate-400">mV</span>
-                </div>
-                <div className="mt-1.5 font-mono text-xs text-slate-500 dark:text-slate-400">
-                  Balance: {telemetry.balanceCurrentA.toFixed(2)} A · IR {analysis.avgResistanceMohm.toFixed(1)} mΩ
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0F141F]">
-                <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-                  <span>Suhu Sensor BMS</span>
-                  <Thermometer className="h-4 w-4 text-rose-500" />
-                </div>
-                <div className="mt-2.5 font-mono text-2xl font-bold text-slate-900 dark:text-slate-100">
-                  {telemetry.mosTempC.toFixed(1)}
-                  <span className="ml-1.5 text-xs font-normal text-slate-400">°C</span>
-                </div>
-                <div className="mt-1.5 font-mono text-xs text-slate-500 dark:text-slate-400">
-                  MOS · T1 {telemetry.temp1C.toFixed(1)}°C · T2 {telemetry.temp2C.toFixed(1)}°C
-                </div>
-              </div>
-            </section>
-
-            {/* Telemetry Trend Chart + MOSFET Control Panel */}
-            <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0F141F] lg:col-span-8">
-                <div className="mb-3 flex items-center justify-between">
-                  <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                    Grafik Tegangan &amp; Arus Real-Time
-                  </h2>
-                  <button
-                    onClick={() => handleCaptureSnapshot()}
-                    className="min-h-[36px] whitespace-nowrap shrink-0 rounded-lg border border-slate-200 px-3 py-1 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                  <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                    <span>Arus &amp; Daya</span>
+                    <Zap className="h-4 w-4 text-amber-500" />
+                  </div>
+                  <div
+                    className={`mt-2.5 font-mono text-2xl font-bold ${
+                      isCharging
+                        ? 'text-emerald-600 dark:text-emerald-400'
+                        : isDischarging
+                        ? 'text-amber-600 dark:text-amber-400'
+                        : 'text-slate-900 dark:text-slate-100'
+                    }`}
                   >
-                    Simpan Snapshot
-                  </button>
+                    {telemetry.current >= 0 ? '+' : ''}
+                    {telemetry.current.toFixed(1)}
+                    <span className="ml-1.5 text-xs font-normal text-slate-400">A</span>
+                  </div>
+                  <div className="mt-1.5 font-mono text-xs text-slate-500 dark:text-slate-400">
+                    Daya: {telemetry.powerWatts >= 0 ? '+' : ''}
+                    {telemetry.powerWatts} W
+                  </div>
                 </div>
-                <TelemetryTrendChart history={history} />
-              </div>
 
-              {/* MOSFET & Active Balancer Switches */}
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0F141F] lg:col-span-4">
-                <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                  Kontrol MOSFET &amp; Active Balancer
-                </h2>
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  Aktifkan atau matikan jalur pengisian, beban, dan penyeimbang aktif JK BMS.
-                </p>
+                <div
+                  style={{ animationDelay: '110ms' }}
+                  className="animate-card-enter rounded-2xl border border-slate-200 bg-white p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-cyan-500/40 dark:border-slate-800 dark:bg-[#0F141F] dark:hover:border-cyan-500/40"
+                >
+                  <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                    <span>Selisih Sel (ΔV)</span>
+                    <Cpu className={`h-4 w-4 text-cyan-500 ${telemetry.mosfets.balancer ? 'animate-spin-slow' : ''}`} />
+                  </div>
+                  <div
+                    className={`mt-2.5 font-mono text-2xl font-bold ${
+                      analysis.deltaMv <= 15
+                        ? 'text-emerald-600 dark:text-emerald-400'
+                        : analysis.deltaMv <= 40
+                        ? 'text-amber-600 dark:text-amber-400'
+                        : 'text-rose-600 dark:text-rose-400'
+                    }`}
+                  >
+                    {analysis.deltaMv}
+                    <span className="ml-1.5 text-xs font-normal text-slate-400">mV</span>
+                  </div>
+                  <div className="mt-1.5 font-mono text-xs text-slate-500 dark:text-slate-400">
+                    Balance: {telemetry.balanceCurrentA.toFixed(2)} A · IR {analysis.avgResistanceMohm.toFixed(1)} mΩ
+                  </div>
+                </div>
 
-                <div className="mt-4 divide-y divide-slate-100 dark:divide-slate-800">
-                  {(
-                    [
-                      {
-                        key: 'charge',
-                        label: 'Charge MOSFET',
-                        sub: telemetry.mosfets.charge ? '● Mengizinkan pengisian' : '✖ Jalur charge diputus',
-                      },
-                      {
-                        key: 'discharge',
-                        label: 'Discharge MOSFET',
-                        sub: telemetry.mosfets.discharge ? '● Mengizinkan beban keluar' : '✖ Jalur beban diputus',
-                      },
-                      {
-                        key: 'balancer',
-                        label: 'Active Balancer',
-                        sub: telemetry.mosfets.balancer
-                          ? `● Aktif (${telemetry.balanceCurrentA.toFixed(2)} A)`
-                          : '● Nonaktif',
-                      },
-                    ] as const
-                  ).map((item) => {
-                    const active = telemetry.mosfets[item.key];
-                    return (
-                      <div key={item.key} className="flex items-center justify-between gap-3 py-3.5 first:pt-1 last:pb-1">
-                        <div>
-                          <div className="text-sm font-medium text-slate-900 dark:text-slate-100">
-                            {item.label}
+                <div
+                  style={{ animationDelay: '165ms' }}
+                  className="animate-card-enter rounded-2xl border border-slate-200 bg-white p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-cyan-500/40 dark:border-slate-800 dark:bg-[#0F141F] dark:hover:border-cyan-500/40"
+                >
+                  <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                    <span>Suhu Sensor BMS</span>
+                    <Thermometer className="h-4 w-4 text-rose-500" />
+                  </div>
+                  <div className="mt-2.5 font-mono text-2xl font-bold text-slate-900 dark:text-slate-100">
+                    {telemetry.mosTempC.toFixed(1)}
+                    <span className="ml-1.5 text-xs font-normal text-slate-400">°C</span>
+                  </div>
+                  <div className="mt-1.5 font-mono text-xs text-slate-500 dark:text-slate-400">
+                    MOS · T1 {telemetry.temp1C.toFixed(1)}°C · T2 {telemetry.temp2C.toFixed(1)}°C
+                  </div>
+                </div>
+              </section>
+
+              {/* Telemetry Trend Chart + MOSFET Control Panel */}
+              <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0F141F] lg:col-span-8">
+                  <div className="mb-3 flex items-center justify-between">
+                    <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                      Grafik Tegangan &amp; Arus Real-Time
+                    </h2>
+                    <button
+                      onClick={() => handleCaptureSnapshot()}
+                      className="min-h-[36px] whitespace-nowrap shrink-0 rounded-lg border border-slate-200 px-3 py-1 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 active:scale-[0.98] dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                    >
+                      Simpan Snapshot
+                    </button>
+                  </div>
+                  <TelemetryTrendChart history={history} />
+                </div>
+
+                {/* MOSFET & Active Balancer Switches */}
+                <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0F141F] lg:col-span-4">
+                  <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                    Kontrol MOSFET &amp; Active Balancer
+                  </h2>
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    Aktifkan atau matikan jalur pengisian, beban, dan penyeimbang aktif JK BMS.
+                  </p>
+
+                  <div className="mt-4 divide-y divide-slate-100 dark:divide-slate-800">
+                    {(
+                      [
+                        {
+                          key: 'charge',
+                          label: 'Charge MOSFET',
+                          sub: telemetry.mosfets.charge ? '● Mengizinkan pengisian' : '✖ Jalur charge diputus',
+                        },
+                        {
+                          key: 'discharge',
+                          label: 'Discharge MOSFET',
+                          sub: telemetry.mosfets.discharge ? '● Mengizinkan beban keluar' : '✖ Jalur beban diputus',
+                        },
+                        {
+                          key: 'balancer',
+                          label: 'Active Balancer',
+                          sub: telemetry.mosfets.balancer
+                            ? `● Aktif (${telemetry.balanceCurrentA.toFixed(2)} A)`
+                            : '● Nonaktif',
+                        },
+                      ] as const
+                    ).map((item) => {
+                      const active = telemetry.mosfets[item.key];
+                      return (
+                        <div key={item.key} className="flex items-center justify-between gap-3 py-3.5 first:pt-1 last:pb-1">
+                          <div>
+                            <div className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                              {item.label}
+                            </div>
+                            <div
+                              className={`mt-0.5 text-xs ${
+                                active
+                                  ? 'text-emerald-600 dark:text-emerald-400'
+                                  : 'text-slate-500 dark:text-slate-400'
+                              }`}
+                            >
+                              {item.sub}
+                            </div>
                           </div>
-                          <div
-                            className={`mt-0.5 text-xs ${
+
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={active}
+                            aria-label={item.label}
+                            onClick={() => toggleMosfet(item.key)}
+                            className={`relative inline-flex h-8 w-14 shrink-0 cursor-pointer items-center rounded-full border transition-colors ${
                               active
-                                ? 'text-emerald-600 dark:text-emerald-400'
-                                : 'text-slate-500 dark:text-slate-400'
+                                ? 'border-cyan-500 bg-cyan-600'
+                                : 'border-slate-300 bg-slate-200 dark:border-slate-700 dark:bg-slate-800'
                             }`}
                           >
-                            {item.sub}
-                          </div>
+                            <span
+                              className={`inline-block h-6 w-6 transform rounded-full bg-white shadow-sm transition-transform ${
+                                active ? 'translate-x-7' : 'translate-x-1'
+                              }`}
+                            />
+                          </button>
                         </div>
+                      );
+                    })}
+                  </div>
 
-                        <button
-                          type="button"
-                          role="switch"
-                          aria-checked={active}
-                          aria-label={item.label}
-                          onClick={() => toggleMosfet(item.key)}
-                          className={`relative inline-flex h-8 w-14 shrink-0 cursor-pointer items-center rounded-full border transition-colors ${
-                            active
-                              ? 'border-cyan-500 bg-cyan-600'
-                              : 'border-slate-300 bg-slate-200 dark:border-slate-700 dark:bg-slate-800'
-                          }`}
-                        >
-                          <span
-                            className={`inline-block h-6 w-6 transform rounded-full bg-white shadow-sm transition-transform ${
-                              active ? 'translate-x-7' : 'translate-x-1'
-                            }`}
-                          />
-                        </button>
-                      </div>
-                    );
-                  })}
+                  <div className="mt-4 border-t border-slate-100 pt-4 dark:border-slate-800">
+                    <button
+                      onClick={() => setActiveTab('cells')}
+                      className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium text-slate-800 transition-colors hover:bg-slate-100 active:scale-[0.98] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                    >
+                      Lihat Semua {telemetry.cellCount} Tegangan Sel
+                    </button>
+                  </div>
                 </div>
+              </section>
+            </div>
+          )}
 
-                <div className="mt-4 border-t border-slate-100 pt-4 dark:border-slate-800">
-                  <button
-                    onClick={() => setActiveTab('cells')}
-                    className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium text-slate-800 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-                  >
-                    Lihat Semua {telemetry.cellCount} Tegangan Sel
-                  </button>
-                </div>
-              </div>
-            </section>
-          </div>
-        )}
+          {activeTab === 'cells' && (
+            <CellMatrixView telemetry={effectiveTelemetry} analysis={analysis} />
+          )}
 
-        {activeTab === 'cells' && <CellMatrixView telemetry={telemetry} analysis={analysis} />}
+          {activeTab === 'health' && (
+            <HealthDiagnosticsView
+              telemetry={effectiveTelemetry}
+              analysis={analysis}
+              onSaveSnapshot={() => handleCaptureSnapshot()}
+            />
+          )}
 
-        {activeTab === 'health' && (
-          <HealthDiagnosticsView
-            telemetry={telemetry}
-            analysis={analysis}
-            onSaveSnapshot={() => handleCaptureSnapshot()}
-          />
-        )}
-
-        {activeTab === 'history' && (
-          <HistorySnapshotsView
-            snapshots={snapshots}
-            onCaptureSnapshot={handleCaptureSnapshot}
-            onDeleteSnapshot={handleDeleteSnapshot}
-            onClearAll={handleClearAllSnapshots}
-          />
-        )}
+          {activeTab === 'history' && (
+            <HistorySnapshotsView
+              snapshots={snapshots}
+              onCaptureSnapshot={handleCaptureSnapshot}
+              onDeleteSnapshot={handleDeleteSnapshot}
+              onClearAll={handleClearAllSnapshots}
+            />
+          )}
+        </div>
       </main>
 
       {/* Mobile Fixed Bottom Tab Bar (Thumb Zone) */}
@@ -533,6 +608,29 @@ export default function App() {
           {toastMessage}
         </div>
       )}
+
+      <GesitsBridgePanel
+        isOpen={showGesitsBridge}
+        onClose={() => setShowGesitsBridge(false)}
+        telemetry={effectiveTelemetry}
+        analysis={analysis}
+        status={gesits.status}
+        deviceName={gesits.deviceName}
+        error={gesits.error}
+        onClearError={gesits.clearError}
+        serviceUuid={gesits.serviceUuid}
+        setServiceUuid={gesits.setServiceUuid}
+        charUuid={gesits.charUuid}
+        setCharUuid={gesits.setCharUuid}
+        streamTextEnabled={gesits.streamTextEnabled}
+        setStreamTextEnabled={gesits.setStreamTextEnabled}
+        streamImageEnabled={gesits.streamImageEnabled}
+        setStreamImageEnabled={gesits.setStreamImageEnabled}
+        lastSentLabel={gesits.lastSentLabel}
+        onConnect={gesits.connect}
+        onDisconnect={gesits.disconnect}
+        onSendNow={() => void gesits.sendMapsFrame()}
+      />
 
       <OfflineIndicator />
     </div>

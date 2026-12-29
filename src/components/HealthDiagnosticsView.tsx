@@ -99,8 +99,19 @@ export const HealthDiagnosticsView: React.FC<HealthDiagnosticsViewProps> = ({
                   strokeLinecap="round"
                   strokeDasharray={circumference}
                   strokeDashoffset={strokeDashoffset}
-                  className="stroke-cyan-500 transition-all duration-300"
+                  className="stroke-cyan-500 transition-all duration-500"
                 />
+                {(() => {
+                  const angle = (analysis.sohPercent / 100) * Math.PI * 2;
+                  const tx = 64 + Math.cos(angle) * ringRadius;
+                  const ty = 64 + Math.sin(angle) * ringRadius;
+                  return (
+                    <g>
+                      <circle cx={tx} cy={ty} r="6" fill="#06B6D4" fillOpacity="0.3" className="animate-radar-ripple" />
+                      <circle cx={tx} cy={ty} r="3.2" fill="#FFFFFF" stroke="#06B6D4" strokeWidth="1.5" />
+                    </g>
+                  );
+                })()}
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center">
                 <span className="font-mono text-2xl font-bold text-slate-900 dark:text-slate-100">
@@ -174,10 +185,11 @@ export const HealthDiagnosticsView: React.FC<HealthDiagnosticsViewProps> = ({
 
       {/* Diagnostic Cards */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        {analysis.diagnostics.map((item) => (
+        {analysis.diagnostics.map((item, idx) => (
           <div
             key={item.id}
-            className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-[#0F141F]"
+            style={{ animationDelay: `${idx * 60}ms` }}
+            className="animate-card-enter rounded-2xl border border-slate-200 bg-white p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-cyan-500/40 dark:border-slate-800 dark:bg-[#0F141F] dark:hover:border-cyan-500/40"
           >
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
