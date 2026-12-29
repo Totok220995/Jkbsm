@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { HealthAnalysis, JkBmsTelemetry } from '../types/bms';
 
 interface Props {
@@ -10,7 +11,7 @@ interface Props {
 }
 
 const BATAS_MV = 10;
-const WARNA = { normal: '#10b981', rendah: '#f43f5e', tinggi: '#f59e0b', balance: '#38bdf8' };
+const WARNA = { normal: '#059669', rendah: '#e11d48', tinggi: '#d97706', balance: '#38bdf8' };
 const COLS = 4;
 
 function buatLabel() {
@@ -20,8 +21,8 @@ function buatLabel() {
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   const mesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.78, 0.34),
-    new THREE.MeshBasicMaterial({ map: texture, transparent: true }),
+    new THREE.PlaneGeometry(0.66, 0.29),
+    new THREE.MeshBasicMaterial({ map: texture, transparent: true, toneMapped: false }),
   );
   let terakhir = '';
   const tulis = (nomor: number, volt: number) => {
@@ -63,13 +64,27 @@ export const BatteryPack3D: React.FC<Props> = ({ telemetry, analysis }) => {
       return;
     }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.toneMapping = THREE.NeutralToneMapping;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     host.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
-    scene.add(new THREE.HemisphereLight('#ffffff', '#334155', 2.2));
-    const sun = new THREE.DirectionalLight('#ffffff', 1.6);
-    sun.position.set(3, 8, 5);
+    // Lingkungan studio untuk pantulan pada logam dan sleeve
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const room = new RoomEnvironment();
+    const env = pmrem.fromScene(room, 0.04);
+    scene.environment = env.texture;
+    scene.environmentIntensity = 0.5;
+    room.dispose();
+    pmrem.dispose();
+    const sun = new THREE.DirectionalLight('#ffffff', 2.6);
+    sun.position.set(-4, 8, 3);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.radius = 4;
+    Object.assign(sun.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6 });
     scene.add(sun);
 
     const rows = Math.ceil(jumlah / COLS);
@@ -77,10 +92,25 @@ export const BatteryPack3D: React.FC<Props> = ({ telemetry, analysis }) => {
     const dalam = rows * 0.85 + 0.3;
     const tray = new THREE.Mesh(
       new THREE.BoxGeometry(lebar, 0.25, dalam),
-      new THREE.MeshStandardMaterial({ color: '#1e293b', metalness: 0.4, roughness: 0.6 }),
+      new THREE.MeshStandardMaterial({ color: '#334155', metalness: 0.85, roughness: 0.38 }),
     );
     tray.position.y = -0.13;
+    tray.receiveShadow = true;
     scene.add(tray);
+
+    // Pelat tembaga penghubung antar terminal
+    const tembaga = new THREE.MeshStandardMaterial({ color: '#d98a4b', metalness: 1, roughness: 0.25 });
+    for (let i = 0; i + 1 < jumlah; i += 1) {
+      if (i % COLS === COLS - 1) continue;
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.035, 0.14), tembaga);
+      bar.position.set(
+        ((i % COLS) - (COLS - 1) / 2) * 1.05 + 0.525,
+        1.325,
+        (Math.floor(i / COLS) - (rows - 1) / 2) * 0.85 - 0.13,
+      );
+      bar.castShadow = true;
+      scene.add(bar);
+    }
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enablePan = false;
@@ -98,8 +128,8 @@ export const BatteryPack3D: React.FC<Props> = ({ telemetry, analysis }) => {
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       const setengahFov = THREE.MathUtils.degToRad(camera.fov / 2);
-      const jarak = Math.max(lebar / 2 / camera.aspect, dalam * 0.48) / Math.tan(setengahFov) + 2;
-      camera.position.set(0, jarak * 0.86, jarak * 0.52);
+      const jarak = Math.max(lebar * 0.55 / camera.aspect, dalam * 0.5) / Math.tan(setengahFov) + 2;
+      camera.position.set(jarak * 0.3, jarak * 0.72, jarak * 0.63);
       controls.update();
       render();
     };
@@ -134,8 +164,17 @@ export const BatteryPack3D: React.FC<Props> = ({ telemetry, analysis }) => {
           unit.traverse((o) => {
             const m = o as THREE.Mesh;
             if (m.isMesh && (m.material as THREE.Material).name === 'body') {
-              body = (m.material as THREE.MeshStandardMaterial).clone();
+              body = new THREE.MeshPhysicalMaterial({
+                metalness: 0.25,
+                roughness: 0.28,
+                clearcoat: 1,
+                clearcoatRoughness: 0.12,
+              });
               m.material = body;
+            }
+            if (m.isMesh) {
+              m.castShadow = true;
+              m.receiveShadow = true;
             }
           });
           unit.position.set(
@@ -145,10 +184,10 @@ export const BatteryPack3D: React.FC<Props> = ({ telemetry, analysis }) => {
           );
           const label = buatLabel();
           label.mesh.rotation.x = -Math.PI / 2;
-          label.mesh.position.set(0, 1.4, 0.09);
+          label.mesh.position.set(0, 1.4, 0.12);
           unit.add(label.mesh);
           const bingkai = new THREE.Mesh(
-            new THREE.BoxGeometry(1.01, 0.14, 0.68),
+            new THREE.BoxGeometry(0.98, 0.07, 0.63),
             new THREE.MeshBasicMaterial({ color: WARNA.balance }),
           );
           bingkai.position.y = 1.12;
@@ -179,6 +218,7 @@ export const BatteryPack3D: React.FC<Props> = ({ telemetry, analysis }) => {
         material.map?.dispose();
         material.dispose();
       });
+      env.dispose();
       renderer.dispose();
       renderer.domElement.remove();
     };
