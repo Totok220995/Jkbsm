@@ -43,33 +43,14 @@ jobs:
           npx cap add android
           npx cap sync android
 
-      - name: Configure Android BLE permissions and app icon
+      - name: Configure Android app icon
         run: |
-          node -e '
-            const fs = require("fs");
-            const manifestPath = "android/app/src/main/AndroidManifest.xml";
-            let xml = fs.readFileSync(manifestPath, "utf8");
-            const perms = [
-              `<uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />`,
-              `<uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />`,
-              `<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30" />`,
-              `<uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />`,
-              `<uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />`,
-              `<uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />`
-            ];
-            for (const p of perms) {
-              const nameMatch = p.match(/android:name="([^"]+)"/);
-              if (nameMatch && !xml.includes(nameMatch[1])) {
-                xml = xml.replace("<application", p + "\n    <application");
-              }
-            }
-            fs.writeFileSync(manifestPath, xml);
-          '
-          for dir in android/app/src/main/res/mipmap-*; do
+          for density in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            dir="android/app/src/main/res/mipmap-$density"
             if [ -d "$dir" ]; then
-              cp -f public/pwa-512x512.png "$dir/ic_launcher.png" || true
-              cp -f public/pwa-512x512.png "$dir/ic_launcher_round.png" || true
-              cp -f public/pwa-512x512.png "$dir/ic_launcher_foreground.png" || true
+              cp -f public/pwa-512x512.png "$dir/ic_launcher.png"
+              cp -f public/pwa-512x512.png "$dir/ic_launcher_round.png"
+              cp -f public/pwa-maskable-512x512.png "$dir/ic_launcher_foreground.png"
             fi
           done
 
