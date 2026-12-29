@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { HealthAnalysis, JkBmsTelemetry } from '../types/bms';
+import { BatteryPack3D } from './BatteryPack3D';
 
 interface CellMatrixViewProps {
   telemetry: JkBmsTelemetry;
@@ -83,6 +84,8 @@ export const CellMatrixView: React.FC<CellMatrixViewProps> = ({ telemetry, analy
           </button>
         </div>
       </div>
+
+      <BatteryPack3D telemetry={telemetry} analysis={analysis} />
 
       {/* Compact Min / Max / Avg Summary Strip */}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
