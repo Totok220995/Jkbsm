@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ArrowRight, BatteryCharging, Cpu, ShieldCheck, Zap } from 'lucide-react';
 import { HealthAnalysis, JkBmsTelemetry } from '../types/bms';
 import { BrandLogo } from './BrandLogo';
+import { Motor3D } from './Motor3D';
 
 interface PackHeroCockpitProps {
   telemetry: JkBmsTelemetry;
@@ -165,19 +166,15 @@ export const PackHeroCockpit: React.FC<PackHeroCockpitProps> = ({
     <section className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-stretch">
       {/* Left: Gesits & BMS Hardware Showcase + Live Energy Flow */}
       <div className="relative flex min-h-[300px] flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 bg-[#07090E] dark:border-slate-800 lg:col-span-5">
-        {!heroImgError ? (
+        {showcasePhoto === 'gesits' ? (
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-[radial-gradient(circle_at_50%_45%,rgba(6,182,212,0.22),transparent_65%)]"
+          />
+        ) : !heroImgError ? (
           <img
-            key={showcasePhoto}
-            src={
-              showcasePhoto === 'gesits'
-                ? '/src/assets/images/gesits_scooter_hero_1798509499746.jpg'
-                : '/src/assets/images/bms_pack_hero_1798502261519.jpg'
-            }
-            alt={
-              showcasePhoto === 'gesits'
-                ? 'Motor Listrik Gesits dengan JK BMS'
-                : 'Modul Baterai LiFePO4 dan JK BMS Active Balancer'
-            }
+            src="/src/assets/images/bms_pack_hero_1798502261519.jpg"
+            alt="Modul Baterai LiFePO4 dan JK BMS Active Balancer"
             referrerPolicy="no-referrer"
             onError={() => setHeroImgError(true)}
             className="animate-tab-enter absolute inset-0 h-full w-full object-cover object-center opacity-85"
@@ -259,6 +256,8 @@ export const PackHeroCockpit: React.FC<PackHeroCockpitProps> = ({
             </span>
           </div>
         </div>
+
+        {showcasePhoto === 'gesits' && <Motor3D isCharging={isCharging} />}
 
         {/* Bottom Live Power & Energy Flow Strip */}
         <div className="relative z-10 space-y-4 p-5 pt-0">

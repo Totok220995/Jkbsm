@@ -54,6 +54,10 @@ jobs:
             fi
           done
 
+      - name: Configure splash screen
+        run: |
+          find android/app/src/main/res -name splash.png -exec cp -f public/splash.png {} \;
+
       - name: Build Debug APK
         run: |
           cd android

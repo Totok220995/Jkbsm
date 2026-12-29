@@ -134,6 +134,17 @@ export const BatteryPack3D: React.FC<Props> = ({ telemetry, analysis }) => {
       render();
     };
 
+    // Pelat tembaga berdenyut saat charging
+    let terakhirCharging = false;
+    const timer = window.setInterval(() => {
+      const charging = dataRef.current.telemetry.current > 0.2;
+      if (document.hidden || (!charging && !terakhirCharging)) return;
+      terakhirCharging = charging;
+      tembaga.emissive.set('#22d3ee');
+      tembaga.emissiveIntensity = charging ? 0.5 + Math.sin(performance.now() / 250) * 0.45 : 0;
+      render();
+    }, 50);
+
     let sel: Array<{ body: THREE.MeshStandardMaterial; bingkai: THREE.Mesh; tulis: (n: number, v: number) => void }> = [];
     let dibuang = false;
 
@@ -208,6 +219,7 @@ export const BatteryPack3D: React.FC<Props> = ({ telemetry, analysis }) => {
     return () => {
       dibuang = true;
       updateRef.current = () => {};
+      window.clearInterval(timer);
       observer.disconnect();
       controls.dispose();
       scene.traverse((o) => {
@@ -231,7 +243,7 @@ export const BatteryPack3D: React.FC<Props> = ({ telemetry, analysis }) => {
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-[#0F141F]">
       <h3 className="text-sm font-semibold">Baterai 3D</h3>
-      <p className="text-xs text-slate-500 dark:text-slate-400">Geser untuk memutar.</p>
+      <p className="text-xs text-slate-500 dark:text-slate-400">Geser untuk memutar. Pelat tembaga berdenyut saat charging.</p>
       {gagal && <p className="mt-2 text-xs text-rose-500">Tampilan 3D tidak bisa dimuat di perangkat ini.</p>}
       <div ref={hostRef} className="w-full touch-none" style={{ height: Math.min(440, 90 + Math.ceil(jumlah / COLS) * 60) }} />
       <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px]">

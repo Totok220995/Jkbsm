@@ -188,7 +188,7 @@ export default function App() {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-[#07090E] dark:text-slate-100">
       {/* Top Bar Contract: 3 zones (Brand Logo + Wordmark · Nav Links · Primary Action) */}
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur-md dark:border-slate-800 dark:bg-[#07090E]/90">
+      <header style={{ paddingTop: 'var(--safe-area-inset-top, env(safe-area-inset-top))' }} className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur-md dark:border-slate-800 dark:bg-[#07090E]/90">
         <div className="mx-auto flex h-14 max-w-[1400px] items-center justify-between gap-8 px-4 sm:px-6">
           {/* Zone 1: Custom Logo + Single-line Brand Wordmark */}
           <button
