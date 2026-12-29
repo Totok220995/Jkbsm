@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { ArrowRight, BatteryCharging, Cpu, ShieldCheck, Zap } from 'lucide-react';
 import { HealthAnalysis, JkBmsTelemetry } from '../types/bms';
 import { BrandLogo } from './BrandLogo';
-import { Motor3D } from './Motor3D';
 
 interface PackHeroCockpitProps {
   telemetry: JkBmsTelemetry;
@@ -257,7 +256,21 @@ export const PackHeroCockpit: React.FC<PackHeroCockpitProps> = ({
           </div>
         </div>
 
-        {showcasePhoto === 'gesits' && <Motor3D isCharging={isCharging} />}
+        {showcasePhoto === 'gesits' && (
+          <div className="relative z-10 flex h-52 items-center justify-center px-4">
+            <div
+              aria-hidden="true"
+              className={`absolute inset-x-8 inset-y-4 rounded-full blur-2xl ${
+                isCharging ? 'animate-pulse bg-emerald-300/50' : 'bg-slate-200/40'
+              }`}
+            />
+            <img
+              src={`${import.meta.env.BASE_URL}motor.png`}
+              alt="Motor listrik"
+              className="relative max-h-full w-full object-contain"
+            />
+          </div>
+        )}
 
         {/* Bottom Live Power & Energy Flow Strip */}
         <div className="relative z-10 space-y-4 p-5 pt-0">
