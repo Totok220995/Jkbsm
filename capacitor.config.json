@@ -1,0 +1,8 @@
+{
+  "appId": "com.jkvolt.monitor",
+  "appName": "JK Volt Monitor",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": true
+  }
+}

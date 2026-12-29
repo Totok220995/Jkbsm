@@ -1,0 +1,6 @@
+{
+  "name": "JK Volt Monitor",
+  "description": "Aplikasi pemantau kesehatan baterai, tegangan sel, active balancer, dan diagnostik SOH untuk Jikong (JK) BMS melalui Bluetooth BLE dan mode simulasi.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
