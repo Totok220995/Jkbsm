@@ -34,6 +34,7 @@ type ActiveTab = 'overview' | 'cells' | 'health' | 'history';
 
 const SNAPSHOT_STORAGE_KEY = 'jk_volt_snapshots_v1';
 const THEME_STORAGE_KEY = 'jk_volt_theme_v1';
+const NOMINAL_AH_STORAGE_KEY = 'jk_volt_nominal_ah_v1';
 
 function loadSnapshots(): HealthSnapshot[] {
   try {
@@ -58,7 +59,16 @@ export default function App() {
   });
   const [snapshots, setSnapshots] = useState<HealthSnapshot[]>(loadSnapshots);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const [customNominalAh, setCustomNominalAh] = useState<number | null>(null);
+  const [customNominalAh, setCustomNominalAh] = useState<number | null>(() => {
+    try {
+      const saved = localStorage.getItem(NOMINAL_AH_STORAGE_KEY);
+      if (!saved) return null;
+      const parsed = parseFloat(saved);
+      return !Number.isNaN(parsed) && parsed > 0 ? parsed : null;
+    } catch {
+      return null;
+    }
+  });
   const [showGesitsBridge, setShowGesitsBridge] = useState(false);
 
   const {
@@ -113,6 +123,18 @@ export default function App() {
       // ignore storage quota
     }
   }, [snapshots]);
+
+  useEffect(() => {
+    try {
+      if (customNominalAh && customNominalAh > 0) {
+        localStorage.setItem(NOMINAL_AH_STORAGE_KEY, String(customNominalAh));
+      } else {
+        localStorage.removeItem(NOMINAL_AH_STORAGE_KEY);
+      }
+    } catch {
+      // ignore storage quota
+    }
+  }, [customNominalAh]);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);

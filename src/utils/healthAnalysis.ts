@@ -22,7 +22,7 @@ export function analyzeBatteryHealth(telemetry: JkBmsTelemetry): HealthAnalysis 
 
   // 1. Capacity retention (Actual vs Nominal Ah)
   const rawRetention = telemetry.nominalAh > 0 ? (telemetry.actualFullAh / telemetry.nominalAh) * 100 : 100;
-  const capacityHealthPercent = Math.min(100, Math.max(40, Number(rawRetention.toFixed(1))));
+  const capacityHealthPercent = Math.min(100, Math.max(0, Number(rawRetention.toFixed(1))));
 
   // 2. Balance score (0 mV = 100%, 100 mV+ drops sharply)
   const balanceScorePercent = Math.max(
@@ -37,12 +37,12 @@ export function analyzeBatteryHealth(telemetry: JkBmsTelemetry): HealthAnalysis 
     Math.min(100, Math.round(100 - Math.max(0, resSpread - 3) * 1.9))
   );
 
-  // Weighted State of Health (SOH)
-  const sohRaw =
-    capacityHealthPercent * 0.6 +
-    balanceScorePercent * 0.25 +
-    resistanceHealthPercent * 0.15;
-  const sohPercent = Number(Math.min(100, Math.max(35, sohRaw)).toFixed(1));
+  // State of Health (SOH) anchored to real capacity retention with balance & IR penalties
+  const balancePenalty = Math.max(0, (100 - balanceScorePercent) * 0.25);
+  const resistancePenalty = Math.max(0, (100 - resistanceHealthPercent) * 0.15);
+  const sohPercent = Number(
+    Math.min(100, Math.max(0, capacityHealthPercent - balancePenalty - resistancePenalty)).toFixed(1)
+  );
 
   let grade: HealthAnalysis['grade'] = 'Prima';
   if (sohPercent < 80 || deltaMv > 70) {

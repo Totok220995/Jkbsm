@@ -436,8 +436,8 @@ export const PackHeroCockpit: React.FC<PackHeroCockpitProps> = ({
               Instrumen Kesehatan &amp; Kapasitas Pack
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Sisa {telemetry.remainingAh.toFixed(1)} Ah · Kapasitas Aktual{' '}
-              {telemetry.actualFullAh.toFixed(1)} Ah · {telemetry.cycleCount} Siklus
+              Sisa {telemetry.remainingAh.toFixed(1)} Ah · Aktual{' '}
+              {telemetry.actualFullAh.toFixed(1)} / {telemetry.nominalAh.toFixed(0)} Ah · {telemetry.cycleCount} Siklus
             </p>
           </div>
           <button
